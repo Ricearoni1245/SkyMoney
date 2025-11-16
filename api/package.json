@@ -1,26 +1,34 @@
 {
   "name": "skymoney-api",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json",
+  "scripts": {
+    "build": "tsc",
     "start": "node dist/server.js",
+    "dev": "tsx src/server.ts",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "prisma db seed",
+    "test": "vitest --run",
+    "test:watch": "vitest"
   },
-  "dependencies": {
-    "@fastify/cors": "^10.0.0",
-    "@prisma/client": "^5.20.0",
-    "fastify": "^4.26.2",
-    "zod": "^3.23.8"
+  "prisma": {
+    "seed": "tsx --tsconfig prisma/tsconfig.seed.json prisma/seed.ts"
   },
   "devDependencies": {
-    "@types/node": "^20.11.30",
-    "prisma": "^5.20.0",
-    "tsx": "^4.19.0",
-    "typescript": "^5.6.3"
+    "@types/node": "^20.19.25",
+    "@types/supertest": "^6.0.3",
+    "prisma": "^5.22.0",
+    "supertest": "^6.3.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.3"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.1.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@prisma/client": "^5.22.0",
+    "fastify": "^5.6.2",
+    "zod": "^3.23.8"
   }
 }

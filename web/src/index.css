@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+
+@theme {
+  /* Colors */
+  --color-midnight: #0B1020; /* app bg */
+  --color-ink: #111827;      /* surfaces/lines */
+  --color-pine: #165F46;     /* primary: discipline/growth */
+  --color-sage: #B7CAB6;     /* muted text */
+  --color-sand: #E7E3D7;     /* body text */
+  --color-amber: #E0B04E;    /* positive */
+  --color-rose: #CC4B4B;     /* alerts */
+
+
+    --radius-lg: 0.75rem;
+  --radius-xl: 0.9rem;
+  --radius-2xl: 1.2rem;
+  --shadow-soft: 0 6px 24px rgba(0,0,0,.25);
+
+
+   --container-w: 72rem;
+
+}
+
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--color-midnight);
+  color: var(--color-sand);
+  font-family: var(--font-sans);
+}
+
+/* Accessible focus ring */
+:focus-visible { outline: 2px solid color-mix(in oklab, var(--color-pine) 80%, white 20%); outline-offset: 2px; }
+
+/* Motion sensitivity */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+
+/* Utility tweaks */
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--color-sage); }
+
+/* ==== App Shell ==== */
+.app { @apply min-h-full grid grid-rows-[auto,1fr]; }
+
+/* Top nav */
+.nav {
+  @apply sticky top-0 z-10 backdrop-blur border-b;
+  background: color-mix(in oklab, var(--color-ink) 85%, transparent);
+  border-color: var(--color-ink);
+}
+.container { @apply mx-auto p-4 md:p-6; max-width: var(--container-w); }
+
+/* Links in the header */
+.link { @apply px-3 py-2 rounded-[--radius-xl] transition; }
+.link:hover { background: var(--color-ink); }
+.link-active { background: var(--color-ink); }
+
+/* ==== Cards / Sections ==== */
+.card {
+  @apply p-4 border rounded-[--radius-2xl];
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  box-shadow: var(--shadow-soft);
+}
+.section-title { @apply text-lg font-semibold mb-3; }
+
+/* KPI tile */
+.kpi { @apply flex flex-col gap-1; }         /* no 'card' here */
+.kpi h3 { @apply text-sm; color: var(--color-sage); }
+.kpi .val { @apply text-2xl font-semibold; }
+/* ==== Buttons ==== */
+.btn {
+  @apply inline-flex items-center gap-2 px-4 py-2 font-semibold border rounded-[--radius-xl] active:scale-[.99];
+  background: var(--color-pine);
+  color: var(--color-sand);
+  border-color: var(--color-ink);
+}
+.btn:disabled { @apply opacity-60 cursor-not-allowed; }
+
+/* ==== Inputs ==== */
+.input, select, textarea {
+  @apply w-full px-3 py-2 rounded-[--radius-xl] border outline-none;
+  background: var(--color-midnight);
+  border-color: var(--color-ink);
+}
+label.field { @apply grid gap-1 mb-3; }
+label.field > span { @apply text-sm; color: var(--color-sage); }
+
+/* ==== Table ==== */
+.table { @apply w-full border-separate; border-spacing: 0 0.5rem; }
+.table thead th { @apply text-left text-sm pb-2; color: var(--color-sage); }
+.table tbody tr { background: var(--color-ink); }
+.table td, .table th { @apply px-3 py-2; }
+.table tbody tr > td:first-child { @apply rounded-l-[--radius-xl]; }
+.table tbody tr > td:last-child { @apply rounded-r-[--radius-xl]; }
+
+/* ==== Badges / Chips ==== */
+.badge {
+  @apply inline-flex items-center px-2 py-0.5 text-xs rounded-full border;
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+/* ==== Simple Toasts ==== */
+.toast-ok {
+  @apply rounded-[--radius-xl] px-3 py-2 border;
+  background: #0a2917; /* dark green */
+  color: #bbf7d0;
+  border-color: var(--color-pine);
+}
+.toast-err {
+  @apply rounded-[--radius-xl] px-3 py-2 border;
+  background: #3f1515;
+  color: #fecaca;
+  border-color: #7f1d1d;
+}
+
+/* ==== Layout helpers ==== */
+.grid-auto { @apply grid gap-4 sm:grid-cols-2 lg:grid-cols-3; }
+.stack { @apply flex flex-col gap-3; }
+.row { @apply flex items-center gap-3; }
+
+/* ==== Chart wrappers (consistent sizing) ==== */
+.chart-md { @apply h-64; }
+.chart-lg { @apply h-72; }
