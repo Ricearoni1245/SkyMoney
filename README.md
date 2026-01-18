@@ -1,6 +1,6 @@
 Here is dummy ai explanation for you my friend
 
-##Stack
+## Stack
 * Backend: Node + Fastify + Prisma (Postgres)
 * Frontend: React + Vite
 * Scheduler: separate worker container (cron tasks)
