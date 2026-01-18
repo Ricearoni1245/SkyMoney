@@ -10,7 +10,7 @@ Here is dummy ai explanation for you my friend
 * API is under /api path
 * Web is static from /var/www/skymoney/dist
 * HTTPS + HSTS already configured in the prod config
- ###Required env vars (production)
+ ### Required env vars (production)
 * DATABASE_URL
 * JWT_SECRET (32+ chars)
 * COOKIE_SECRET (32+ chars)
