@@ -8,15 +8,28 @@ export type VariableCategory = {
   priority: number;
   isSavings: boolean;
   balanceCents?: number;
+  savingsTargetCents?: number | null;
 };
 
 export type FixedPlan = {
   id: string;
   name: string;
   priority: number;
-  totalCents?: number;
-  fundedCents?: number;
+  totalCents: number;
+  fundedCents: number;
   dueOn: string;
+  cycleStart: string;
+  periodDays?: number;
+  autoRollover?: boolean;
+  lastRollover?: string | null;
+  autoPayEnabled?: boolean;
+  paymentSchedule?: {
+    frequency: string;
+    dayOfMonth?: number;
+    customDays?: number;
+    minFundingPercent?: number;
+  } | null;
+  nextPaymentDate?: string | null;
 };
 
 export type Tx = {
@@ -36,12 +49,41 @@ export type DashboardResponse = {
   variableCategories: VariableCategory[];
   fixedPlans: FixedPlan[];
   recentTransactions: Tx[];
+  monthlyTrend: Array<{
+    monthKey: string;
+    label: string;
+    incomeCents: number;
+    spendCents: number;
+  }>;
+  upcomingPlans: Array<{ id: string; name: string; dueOn: string; remainingCents: number }>;
+  savingsTargets: Array<{
+    id: string;
+    name: string;
+    balanceCents: number;
+    targetCents: number;
+    percent: number;
+  }>;
+  hasBudgetSetup: boolean;
+  user: { 
+    id: string; 
+    email: string | null; 
+    displayName: string | null;
+    incomeType?: "regular" | "irregular";
+    incomeFrequency?: "weekly" | "biweekly" | "monthly";
+    timezone?: string; // IANA timezone identifier
+    firstIncomeDate?: string | null;
+    fixedExpensePercentage?: number;
+  };
+  crisis?: {
+    active: boolean;
+  };
 };
 
-export function useDashboard() {
+export function useDashboard(enabled = true) {
   return useQuery({
     queryKey: ["dashboard"],
     queryFn: () => apiGet<DashboardResponse>("/dashboard"),
     staleTime: 10_000,
+    enabled,
   });
 }

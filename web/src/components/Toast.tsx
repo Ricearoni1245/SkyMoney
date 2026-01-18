@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, type PropsWithChildren } from "react";
+import { createContext, useContext, useState, useCallback, type PropsWithChildren } from "react";
 
 type Toast = { id: string; kind: "ok" | "err"; message: string };
 type Ctx = { push: (kind: Toast["kind"], message: string) => void };

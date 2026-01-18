@@ -1,4 +1,4 @@
-import React, { type PropsWithChildren } from "react";
+import { type PropsWithChildren } from "react";
 import { fmtMoney } from "../utils/money";
 
 export function Money({ cents }: { cents: number }) {

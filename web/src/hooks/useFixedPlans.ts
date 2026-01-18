@@ -16,7 +16,7 @@ export function useCreatePlan() {
           fixedPlans: [
             ...prev.fixedPlans,
             {
-              id: -Math.floor(Math.random() * 1e9),
+              id: `temp-${Math.random().toString(36).slice(2)}`,
               fundedCents: Math.min(vars.fundedCents ?? 0, vars.totalCents),
               ...vars,
             },
@@ -34,7 +34,7 @@ export function useCreatePlan() {
 export function useUpdatePlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: UpdatePlan }) =>
+    mutationFn: ({ id, body }: { id: string; body: UpdatePlan }) =>
       fixedPlansApi.update(id, body),
     onMutate: async ({ id, body }) => {
       await qc.cancelQueries({ queryKey: DASH });
@@ -67,7 +67,7 @@ export function useUpdatePlan() {
 export function useDeletePlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => fixedPlansApi.delete(id),
+    mutationFn: (id: string) => fixedPlansApi.delete(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: DASH });
       const prev = qc.getQueryData<any>(DASH);

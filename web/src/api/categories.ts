@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { apiDelete, apiPatch, apiPost } from "./http";
 
 export type NewCategory = {
   name: string;
@@ -9,22 +9,8 @@ export type NewCategory = {
 export type UpdateCategory = Partial<NewCategory>;
 
 export const categoriesApi = {
-  create: (body: NewCategory) =>
-    request<{ id: number }>("/variable-categories", {
-      method: "POST",
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" }
-    }),
-
-  update: (id: number, body: UpdateCategory) =>
-    request(`/variable-categories/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" }
-    }),
-
-  delete: (id: number) =>
-    request(`/variable-categories/${id}`, {
-      method: "DELETE"
-    })
+  create: (body: NewCategory) => apiPost<{ id: string }>("/variable-categories", body),
+  update: (id: string, body: UpdateCategory) => apiPatch(`/variable-categories/${id}`, body),
+  delete: (id: string) => apiDelete(`/variable-categories/${id}`),
+  rebalance: () => apiPost<{ ok: boolean; applied?: boolean; totalBalance?: number }>("/variable-categories/rebalance", {}),
 };

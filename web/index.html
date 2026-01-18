@@ -5,6 +5,36 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>web</title>
+    <script>
+      // Initialize theme immediately to prevent flash and enable Tailwind dark: classes
+      (function() {
+        const theme = localStorage.getItem("theme") || "system";
+        const actualTheme = theme === "system" 
+          ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+          : theme;
+        
+        const scheme = localStorage.getItem("colorScheme") || "blue";
+
+        document.documentElement.classList.remove("scheme-blue", "scheme-green", "scheme-purple", "scheme-orange");
+        document.documentElement.classList.add(`scheme-${scheme}`);
+
+        if (actualTheme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+          document.documentElement.classList.add("dark");
+          if (document.body) {
+            document.body.classList.add("dark");
+            document.body.setAttribute("data-theme", "dark");
+          }
+        } else {
+          document.documentElement.setAttribute("data-theme", "light");
+          document.documentElement.classList.remove("dark");
+          if (document.body) {
+            document.body.classList.remove("dark");
+            document.body.setAttribute("data-theme", "light");
+          }
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

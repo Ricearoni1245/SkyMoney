@@ -21,7 +21,11 @@ export function useCreateCategory() {
           ...prev,
           variableCategories: [
             ...prev.variableCategories,
-            { id: -Math.floor(Math.random() * 1e9), balanceCents: 0, ...vars }
+            {
+              id: `temp-${Math.random().toString(36).slice(2)}`,
+              balanceCents: 0,
+              ...vars,
+            },
           ]
         };
         qc.setQueryData(DASHBOARD_KEY, optimistic);
@@ -36,7 +40,8 @@ export function useCreateCategory() {
 export function useUpdateCategory() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: UpdateCategory }) => categoriesApi.update(id, body),
+    mutationFn: ({ id, body }: { id: string; body: UpdateCategory }) =>
+      categoriesApi.update(id, body),
     onMutate: async ({ id, body }) => {
       await qc.cancelQueries({ queryKey: DASHBOARD_KEY });
       const prev = qc.getQueryData<any>(DASHBOARD_KEY);
@@ -59,7 +64,7 @@ export function useUpdateCategory() {
 export function useDeleteCategory() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => categoriesApi.delete(id),
+    mutationFn: (id: string) => categoriesApi.delete(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: DASHBOARD_KEY });
       const prev = qc.getQueryData<any>(DASHBOARD_KEY);

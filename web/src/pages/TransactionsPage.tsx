@@ -1,183 +1,263 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useTransactionsQuery } from "../hooks/useTransactionsQuery";
+import { useMemo, useState } from "react";
 import { Money } from "../components/ui";
+import { Skeleton } from "../components/Skeleton";
 import Pagination from "../components/Pagination";
-
-type Kind = "all" | "variable_spend" | "fixed_payment";
-
-function isoDateOnly(d: Date) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const da = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${da}`;
-}
+import { useTransactionsQuery, type TxQueryParams } from "../hooks/useTransactionsQuery";
+import { useDashboard } from "../hooks/useDashboard";
+import { getTodayInTimezone, getBrowserTimezone, addDaysToDate } from "../utils/timezone";
 
 export default function TransactionsPage() {
-  const today = isoDateOnly(new Date());
-  const [sp, setSp] = useSearchParams();
+  const { data: dashboard } = useDashboard();
+  const userTimezone = dashboard?.user?.timezone || getBrowserTimezone();
+  
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | "variable" | "fixed">("all");
+  const [catFilter, setCatFilter] = useState<string>("all");
+  const [dateFilter, setDateFilter] = useState<"month" | "30" | "all">("month");
+  const [page, setPage] = useState(1);
+  const limit = 100;
 
-  // init from URL
-  const initKind = (sp.get("kind") as Kind) || "all";
-  const initQ = sp.get("q") || "";
-  const initFrom = sp.get("from") || "";
-  const initTo = sp.get("to") || today;
-  const initPage = Math.max(1, Number(sp.get("page") || 1));
+  // Get current date in user's timezone
+  const todayStr = getTodayInTimezone(userTimezone);
+  const [year, month] = todayStr.split('-').map(Number);
+  const firstOfMonthStr = `${year}-${String(month).padStart(2, '0')}-01`;
+  const thirtyAgoStr = addDaysToDate(todayStr, -30, userTimezone);
 
-  const [kind, setKind] = useState<Kind>(initKind);
-  const [qRaw, setQRaw] = useState(initQ);
-  const [q, setQ] = useState(initQ.trim());
-  const [from, setFrom] = useState(initFrom);
-  const [to, setTo] = useState(initTo);
-  const [page, setPage] = useState(initPage);
-  const limit = 20;
-
-  // debounce search
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setPage(1);
-      setQ(qRaw.trim());
-    }, 250);
-    return () => clearTimeout(id);
-  }, [qRaw]);
-
-  // write to URL on change
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (kind !== "all") next.set("kind", kind);
-    if (q) next.set("q", q);
-    if (from) next.set("from", from);
-    if (to) next.set("to", to);
-    if (page !== 1) next.set("page", String(page));
-    setSp(next, { replace: true });
-  }, [kind, q, from, to, page, setSp]);
-
-  const params = useMemo(
-    () => ({
+  const params = useMemo<TxQueryParams>(() => {
+    const qp: TxQueryParams = {
       page,
       limit,
-      q: q || undefined,
-      from: from || undefined,
-      to: to || undefined,
-      kind: kind === "all" ? undefined : kind,
-    }),
-    [page, limit, q, from, to, kind]
-  );
+      sort: "date",
+      direction: "desc",
+    };
+    const term = search.trim();
+    if (term) qp.q = term;
+    if (typeFilter !== "all") {
+      qp.kind = typeFilter === "variable" ? "variable_spend" : "fixed_payment";
+    }
+    if (catFilter !== "all") {
+      qp.bucketId = catFilter;
+    }
+    if (dateFilter === "month") {
+      qp.from = firstOfMonthStr;
+    } else if (dateFilter === "30") {
+      qp.from = thirtyAgoStr;
+    } else {
+      qp.from = undefined;
+    }
+    return qp;
+  }, [page, limit, search, typeFilter, catFilter, dateFilter, firstOfMonthStr, thirtyAgoStr]);
 
-  const { data, isLoading, error, refetch, isFetching } = useTransactionsQuery(params);
+  const txQuery = useTransactionsQuery(params);
+  const transactions = txQuery.data?.items ?? [];
+  const total = txQuery.data?.total ?? 0;
 
-  const clear = () => {
-    setKind("all");
-    setQRaw("");
-    setFrom("");
-    setTo(today);
-    setPage(1);
-  };
+  const catOptions = useMemo(() => {
+    if (transactions.length === 0) return [];
+    const buckets = new Map<string, string>();
+    transactions.forEach((t) => {
+      if (t.categoryId && t.categoryName) buckets.set(t.categoryId, t.categoryName);
+      if (t.planId && t.planName) buckets.set(t.planId, t.planName);
+    });
+    return Array.from(buckets.entries()).map(([id, name]) => ({ id, name }));
+  }, [transactions]);
 
-  const rows = data?.items ?? [];
-  const totalAmount = rows.reduce((s, r) => s + (r.amountCents ?? 0), 0);
+
 
   return (
-    <div className="grid gap-4">
-      <section className="card">
-        <h2 className="section-title">Transactions</h2>
+    <div className="fade-in space-y-8">
+      <header className="row">
+        <h1 className="text-xl font-bold">Records</h1>
+      </header>
 
-        {/* Filters */}
-        <div className="row gap-2 flex-wrap mb-3">
+      <div className="topnav p-3 rounded-xl sticky top-14 z-10" style={{ backdropFilter: "blur(8px)" }}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <input
+            className="input w-full sm:w-56"
+            placeholder="Search..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+
+          <div className="flex flex-wrap gap-2 border rounded-xl p-1 bg-[--color-panel] w-full sm:w-auto">
+            <FilterToggle
+              label="All"
+              active={typeFilter === "all"}
+              onClick={() => {
+                setTypeFilter("all");
+                setPage(1);
+              }}
+            />
+            <FilterToggle
+              label="Variable"
+              active={typeFilter === "variable"}
+              onClick={() => {
+                setTypeFilter("variable");
+                setPage(1);
+              }}
+            />
+            <FilterToggle
+              label="Fixed"
+              active={typeFilter === "fixed"}
+              onClick={() => {
+                setTypeFilter("fixed");
+                setPage(1);
+              }}
+            />
+          </div>
+
           <select
-            className="input w-44"
-            value={kind}
-            onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-              setKind(e.target.value as Kind);
+            className="input w-full sm:w-auto"
+            value={catFilter}
+            onChange={(e) => {
+              setCatFilter(e.target.value);
               setPage(1);
             }}
           >
-            <option value="all">All Types</option>
-            <option value="variable_spend">Variable Spend</option>
-            <option value="fixed_payment">Fixed Payment</option>
+            <option value="all">All categories & plans…</option>
+            {catOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
           </select>
-          <input
-            className="input w-56"
-            placeholder="Search…"
-            value={qRaw}
-            onChange={(e) => setQRaw(e.target.value)}
-          />
-          <input
-            className="input w-40"
-            type="date"
-            value={from}
+
+          <select
+            className="input w-full sm:w-auto"
+            value={dateFilter}
             onChange={(e) => {
-              setFrom(e.target.value);
+              setDateFilter(e.target.value as typeof dateFilter);
               setPage(1);
             }}
-          />
-          <input
-            className="input w-40"
-            type="date"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPage(1);
-            }}
-          />
-          <button type="button" className="btn" onClick={clear}>
-            Clear
-          </button>
-          <div className="badge ml-auto">
-            {isFetching ? "Refreshing…" : `Showing ${rows.length}`}
-          </div>
+          >
+            <option value="month">This month</option>
+            <option value="30">Last 30 days</option>
+            <option value="all">All time</option>
+          </select>
         </div>
+      </div>
 
-        {/* States */}
-        {isLoading && <div className="muted text-sm">Loading…</div>}
-        {error && !isLoading && (
-          <div className="toast-err mb-3">
-            Couldn’t load transactions.{" "}
-            <button className="btn ml-2" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? "Retrying…" : "Retry"}
-            </button>
-          </div>
-        )}
-
-        {/* Table */}
-        {!isLoading && rows.length === 0 ? (
-          <div className="muted text-sm">No transactions match your filters.</div>
-        ) : (
-          <>
-            <table className="table">
+      {txQuery.isLoading ? (
+        <Skeleton className="h-48" />
+      ) : (
+        <>
+          <div className="hidden md:block card overflow-hidden">
+            <table className="w-full">
               <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Amount</th>
-                  <th>Date</th>
+                <tr className="border-b">
+                  <th className="text-left py-3 px-4 muted text-xs font-semibold uppercase tracking-wide">Date</th>
+                  <th className="text-left py-3 px-4 muted text-xs font-semibold uppercase tracking-wide">Type</th>
+                  <th className="text-left py-3 px-4 muted text-xs font-semibold uppercase tracking-wide">Category</th>
+                  <th className="text-right py-3 px-4 muted text-xs font-semibold uppercase tracking-wide">Amount</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id}>
-                    <td className="rounded-l-[--radius-xl] px-3 py-2">{t.kind}</td>
-                    <td className="px-3 py-2">
-                      <Money cents={t.amountCents} />
+                {transactions.map((t) => (
+                  <tr key={t.id} className="border-t transition-colors hover:bg-[--color-panel-hover]">
+                    <td className="py-3 px-4">{formatDate(t.occurredAt, userTimezone)}</td>
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center gap-2 text-sm muted">
+                        <span
+                          className="inline-block w-2 h-2 rounded-full"
+                          style={{
+                            background:
+                              t.kind === "variable_spend"
+                                ? "var(--color-accent)"
+                                : "var(--color-ink)",
+                          }}
+                        ></span>
+                        {prettyKind(t.kind)}
+                      </span>
                     </td>
-                    <td className="rounded-r-[--radius-xl] px-3 py-2">
-                      {new Date(t.occurredAt).toLocaleString()}
+                    <td className="py-3 px-4 font-medium">{t.categoryName ?? t.planName ?? t.note ?? "–"}</td>
+                    <td className="py-3 px-4 text-right font-semibold">
+                      <Money cents={t.amountCents} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="row mt-2">
-              <div className="muted text-sm">Page total</div>
-              <div className="ml-auto font-semibold">
-                <Money cents={totalAmount} />
-              </div>
-            </div>
-            {data && (
-              <Pagination page={data.page} limit={data.limit} total={data.total} onPage={setPage} />
+            {total > limit && (
+              <Pagination page={page} limit={limit} total={total} onPage={setPage} />
             )}
-          </>
-        )}
-      </section>
+          </div>
+
+          <div className="md:hidden space-y-3 fade-in">
+            {transactions.map((t) => (
+              <div key={t.id} className="rounded-xl border bg-[--color-panel] p-4 shadow-sm stack">
+                <div className="row">
+                  <div className="stack">
+                      <span className="font-semibold">{t.categoryName ?? t.planName ?? t.note ?? "–"}</span>
+                    <span className="row gap-2 text-sm muted">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full"
+                        style={{
+                          background:
+                            t.kind === "variable_spend"
+                              ? "var(--color-accent)"
+                              : "var(--color-ink)",
+                        }}
+                      ></span>
+                      {prettyKind(t.kind)} · {formatDate(t.occurredAt, userTimezone)}
+                    </span>
+                  </div>
+                  <div className="ml-auto text-right">
+                    <Money cents={t.amountCents} />
+                  </div>
+                </div>
+                {t.note && (
+                  <div className="row mt-2">
+                    <span className="muted text-sm">{t.note}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+            {total > limit && (
+              <Pagination page={page} limit={limit} total={total} onPage={setPage} />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
+}
+
+function FilterToggle({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={"nav-link text-sm " + (active ? "nav-link-active font-semibold" : "")}
+    >
+      {label}
+    </button>
+  );
+}
+
+
+
+function prettyKind(kind: string) {
+  if (kind === "variable_spend") return "Variable Spend";
+  if (kind === "fixed_payment") return "Fixed Payment";
+  return kind;
+}
+
+function formatDate(iso: string, userTimezone: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: userTimezone,
+  }).format(new Date(iso));
 }

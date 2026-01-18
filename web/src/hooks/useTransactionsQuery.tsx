@@ -6,6 +6,14 @@ export type TxItem = {
   kind: "variable_spend" | "fixed_payment";
   amountCents: number;
   occurredAt: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  planId?: string | null;
+  planName?: string | null;
+  note?: string | null;
+  receiptUrl?: string | null;
+  isReconciled: boolean;
+  isAutoPayment?: boolean;
 };
 
 export type TxListResponse = {
@@ -22,6 +30,9 @@ export type TxQueryParams = {
   from?: string;
   to?: string;
   kind?: "variable_spend" | "fixed_payment";
+  bucketId?: string;
+  sort?: "date" | "amount" | "kind" | "bucket";
+  direction?: "asc" | "desc";
 };
 
 export function useTransactionsQuery(params: TxQueryParams) {
@@ -30,4 +41,8 @@ export function useTransactionsQuery(params: TxQueryParams) {
     queryFn: () => apiGet<TxListResponse>("/transactions", params),
     placeholderData: (previousData) => previousData,
   });
+}
+
+export function fetchTransactions(params: TxQueryParams) {
+  return apiGet<TxListResponse>("/transactions", params);
 }

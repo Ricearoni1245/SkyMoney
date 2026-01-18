@@ -1,5 +1,7 @@
 import type { FixedPlan, VariableCategory } from "../hooks/useDashboard";
 
+export type { FixedPlan, VariableCategory };
+
 export function previewAllocation(
   amountCents: number,
   fixedPlans: FixedPlan[],

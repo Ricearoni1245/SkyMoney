@@ -1,6 +1,7 @@
 // api/src/routes/transactions.ts
 import fp from "fastify-plugin";
 import { z } from "zod";
+import { getUserDateRangeFromDateOnly } from "../allocator.js";
 
 const Query = z.object({
   from: z
@@ -19,10 +20,13 @@ const Query = z.object({
 
 export default fp(async function transactionsRoute(app) {
   app.get("/transactions", async (req, reply) => {
-    const userId =
-      typeof req.userId === "string"
-        ? req.userId
-        : String(req.userId ?? "demo-user-1");
+    if (typeof req.userId !== "string") {
+      return reply.code(401).send({ message: "Unauthorized" });
+    }
+    const userId = req.userId;
+    const userTimezone =
+      (await app.prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }))?.timezone ??
+      "America/New_York";
 
     const parsed = Query.safeParse(req.query);
     if (!parsed.success) {
@@ -34,9 +38,7 @@ export default fp(async function transactionsRoute(app) {
 
     const where: any = { userId };
     if (from || to) {
-      where.occurredAt = {};
-      if (from) where.occurredAt.gte = new Date(`${from}T00:00:00.000Z`);
-      if (to) where.occurredAt.lte = new Date(`${to}T23:59:59.999Z`);
+      where.occurredAt = getUserDateRangeFromDateOnly(userTimezone, from, to);
     }
     if (kind) where.kind = kind;
 

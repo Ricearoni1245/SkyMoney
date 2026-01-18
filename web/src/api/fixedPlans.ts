@@ -1,4 +1,11 @@
-import { request } from "./client";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./http";
+
+export type PaymentScheduleInput = {
+  dayOfMonth?: number;
+  dayOfWeek?: number;
+  everyNDays?: number;
+  minFundingPercent?: number;
+};
 
 export type NewPlan = {
   name: string;
@@ -6,22 +13,81 @@ export type NewPlan = {
   fundedCents?: number; // optional, default 0
   priority: number;     // int
   dueOn: string;        // ISO date
+  frequency?: "one-time" | "weekly" | "biweekly" | "monthly";
+  autoPayEnabled?: boolean;
+  paymentSchedule?: PaymentScheduleInput | null;
+  nextPaymentDate?: string | null;
+  maxRetryAttempts?: number;
 };
 export type UpdatePlan = Partial<NewPlan>;
 
 export const fixedPlansApi = {
-  create: (body: NewPlan) =>
-    request<{ id: number }>("/fixed-plans", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  update: (id: number, body: UpdatePlan) =>
-    request(`/fixed-plans/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  delete: (id: number) =>
-    request(`/fixed-plans/${id}`, { method: "DELETE" }),
+  create: (body: NewPlan) => apiPost<{ id: string }>("/fixed-plans", body),
+  update: (id: string, body: UpdatePlan) =>
+    apiPatch(`/fixed-plans/${id}`, body),
+  delete: (id: string) => apiDelete(`/fixed-plans/${id}`),
+  due: (query?: { asOf?: string; daysAhead?: number }) =>
+    apiGet<{ items: Array<{ id: string; name: string; dueOn: string; remainingCents: number; percentFunded: number; isDue: boolean; isOverdue: boolean }>; asOfISO: string }>(
+      "/fixed-plans/due",
+      query as any
+    ),
+  attemptFinalFunding: (id: string) =>
+    apiPost<{
+      ok: boolean;
+      planId: string;
+      status: "fully_funded" | "overdue";
+      fundedCents: number;
+      totalCents: number;
+      isOverdue: boolean;
+      overdueAmount?: number;
+      message: string;
+    }>(`/fixed-plans/${id}/attempt-final-funding`, {}),
+  payNow: (
+    id: string,
+    body: {
+      occurredAtISO?: string;
+      overrideDueOnISO?: string;
+      fundingSource?: "funded" | "savings" | "deficit";
+      savingsCategoryId?: string;
+      note?: string;
+    }
+  ) =>
+    apiPost<{
+      ok: boolean;
+      planId: string;
+      transactionId: string;
+      nextDueOn: string | null;
+      savingsUsed: boolean;
+      deficitCovered: boolean;
+      shortageCents: number;
+    }>(`/fixed-plans/${id}/pay-now`, body),
+  markUnpaid: (id: string) =>
+    apiPatch<{
+      ok: boolean;
+      planId: string;
+      isOverdue: boolean;
+      overdueAmount: number;
+    }>(`/fixed-plans/${id}/mark-unpaid`, {}),
+  fundFromAvailable: (id: string) =>
+    apiPost<{
+      ok: boolean;
+      planId: string;
+      funded: boolean;
+      fundedAmountCents: number;
+      fundedCents: number;
+      totalCents: number;
+      availableBudget?: number;
+      message: string;
+    }>(`/fixed-plans/${id}/fund-from-available`, {}),
+  catchUpFunding: (id: string) =>
+    apiPost<{
+      ok: boolean;
+      planId: string;
+      funded: boolean;
+      fundedAmountCents: number;
+      fundedCents: number;
+      totalCents: number;
+      availableBudget?: number;
+      message: string;
+    }>(`/fixed-plans/${id}/catch-up-funding`, {}),
 };

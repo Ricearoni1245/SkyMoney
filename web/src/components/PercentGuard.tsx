@@ -1,4 +1,3 @@
-import React from "react";
 import { useDashboard } from "../hooks/useDashboard";
 
 export default function PercentGuard() {
@@ -10,7 +9,7 @@ export default function PercentGuard() {
 
   return (
     <div className="toast-err">
-      Variable category percents must sum to <strong>100%</strong> (currently {total}%).
+      Expense category percents must sum to <strong>100%</strong> (currently {total}%).
       Adjust them before recording income.
     </div>
   );
