@@ -39,13 +39,13 @@ jobs:
           cd $APP_DIR
 
           # Build and start all services
-          docker-compose up -d --build
+          sudo docker compose up -d --build
 
           # Wait for database to be ready
           sleep 10
 
           # Run Prisma migrations inside the API container
-          docker-compose exec -T api npx prisma migrate deploy
+          sudo docker compose exec -T api npx prisma migrate deploy
 
       - name: Reload Nginx
         run: sudo systemctl reload nginx
