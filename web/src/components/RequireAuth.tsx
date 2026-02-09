@@ -31,5 +31,12 @@ export function RequireAuth({ children }: Props) {
     );
   }
 
+  if (session.data && !session.data.emailVerified) {
+    const next = encodeURIComponent(
+      `${location.pathname}${location.search}`.replace(/^$/, "/")
+    );
+    return <Navigate to={`/verify?next=${next}`} replace />;
+  }
+
   return <>{children}</>;
 }
