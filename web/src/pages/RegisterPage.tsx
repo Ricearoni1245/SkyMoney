@@ -65,13 +65,22 @@ export default function RegisterPage() {
       return;
     }
     try {
-      await http<{ ok: true }>("/auth/register", {
+      const result = await http<{ ok: true; needsVerification?: boolean }>(
+        "/auth/register",
+        {
         method: "POST",
         body: { email, password },
         skipAuthRedirect: true,
-      });
+        }
+      );
       qc.clear();
-      navigate(next || "/", { replace: true });
+      if (result.needsVerification) {
+        navigate(`/verify?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next || "/")}`, {
+          replace: true,
+        });
+      } else {
+        navigate(next || "/", { replace: true });
+      }
     } catch (err) {
       const status = (err as { status?: number })?.status;
       const message =
