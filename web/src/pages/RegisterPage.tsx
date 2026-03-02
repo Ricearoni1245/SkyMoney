@@ -37,8 +37,13 @@ export default function RegisterPage() {
   const passwordError =
     (touched.password || submitted) && !password
       ? "Password is required."
-      : (touched.password || submitted) && password.length < 8
-      ? "Password must be at least 8 characters."
+      : (touched.password || submitted) &&
+          (password.length < 12 ||
+            !/[a-z]/.test(password) ||
+            !/[A-Z]/.test(password) ||
+            !/\d/.test(password) ||
+            !/[^A-Za-z0-9]/.test(password))
+      ? "Use 12+ chars with upper, lower, number, and symbol."
       : "";
   const confirmError =
     (touched.confirmPassword || submitted) && !confirmPassword
@@ -87,7 +92,7 @@ export default function RegisterPage() {
         status === 409
           ? "That email is already registered. Try signing in."
           : status === 400
-          ? "Enter a valid email and password."
+          ? (err instanceof Error ? err.message : "Enter a valid email and password.")
           : err instanceof Error
           ? err.message
           : "Unable to register. Try again.";
@@ -134,10 +139,15 @@ export default function RegisterPage() {
               onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={12}
             />
             {passwordError && (
               <span className="text-xs text-red-400">{passwordError}</span>
+            )}
+            {!passwordError && (
+              <span className="text-xs muted">
+                Must be 12+ chars and include uppercase, lowercase, number, and symbol.
+              </span>
             )}
           </label>
           <label className="stack gap-1">
