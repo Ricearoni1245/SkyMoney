@@ -76,3 +76,4 @@ services:
 
 volumes:
   pgdata:
+    name: skymoney_pgdata
