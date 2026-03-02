@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
 
           # Fail fast if sudo requires interactive password in runner context
-          sudo -n true
+          sudo -n docker ps >/dev/null
 
           # Deploy directory
           APP_DIR=/opt/skymoney
