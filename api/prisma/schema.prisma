@@ -70,6 +70,11 @@ model FixedPlan {
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name         String
+  amountMode   String   @default("fixed") // "fixed" | "estimated"
+  estimatedCents BigInt?
+  actualCents  BigInt?
+  actualCycleDueOn DateTime?
+  actualRecordedAt DateTime?
   cycleStart   DateTime
   dueOn        DateTime
   totalCents   BigInt
