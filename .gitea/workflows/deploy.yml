@@ -53,8 +53,12 @@ jobs:
           # Validate migration target before touching containers
           export EXPECTED_PROD_DB_HOST="${EXPECTED_PROD_DB_HOST:-postgres}"
           export EXPECTED_PROD_DB_NAME="${EXPECTED_PROD_DB_NAME:-skymoney}"
-          chmod +x ./scripts/validate-prod-db-target.sh ./scripts/backup.sh
+          chmod +x ./scripts/validate-prod-db-target.sh ./scripts/guard-prod-volume.sh ./scripts/backup.sh
           bash ./scripts/validate-prod-db-target.sh
+          PROD_DB_VOLUME_NAME="${PROD_DB_VOLUME_NAME:-skymoney_pgdata}" \
+          ALLOW_EMPTY_PROD_VOLUME="${ALLOW_EMPTY_PROD_VOLUME:-0}" \
+          DOCKER_CMD="sudo docker" \
+          bash ./scripts/guard-prod-volume.sh
 
           # Build and start all services
           sudo docker-compose -p skymoney up -d --build
