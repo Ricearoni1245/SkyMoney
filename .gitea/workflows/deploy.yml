@@ -63,9 +63,10 @@ jobs:
 
           # Mandatory pre-migration backup
           export EXPECTED_BACKUP_DB_HOST="${EXPECTED_BACKUP_DB_HOST:-127.0.0.1}"
+          export EXPECTED_BACKUP_DB_NAME="${EXPECTED_BACKUP_DB_NAME:-skymoney}"
           BACKUP_ENFORCE_TARGET_CHECK=1 \
-          EXPECTED_PROD_DB_HOST="$EXPECTED_BACKUP_DB_HOST" \
-          EXPECTED_PROD_DB_NAME="$EXPECTED_PROD_DB_NAME" \
+          EXPECTED_BACKUP_DB_HOST="$EXPECTED_BACKUP_DB_HOST" \
+          EXPECTED_BACKUP_DB_NAME="$EXPECTED_BACKUP_DB_NAME" \
           BACKUP_DIR=/opt/skymoney/backups \
           bash ./scripts/backup.sh
 
