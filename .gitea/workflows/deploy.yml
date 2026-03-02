@@ -8,12 +8,21 @@ jobs:
   deploy:
     runs-on: vps-host
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.2.2
+
+      - name: Supply chain checks (production dependencies)
+        run: |
+          set -euo pipefail
+          cd api
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          cd ../web
+          npm ci
+          npm audit --omit=dev --audit-level=high
 
       - name: Build Web
         run: |
           cd web
-          npm ci
           npm run build
 
       - name: Deploy with Docker Compose

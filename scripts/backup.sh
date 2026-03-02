@@ -19,7 +19,11 @@ mkdir -p "$OUT_DIR"
 
 STAMP="$(date +%F_%H%M%S)"
 OUT_FILE="${OUT_DIR}/skymoney_${STAMP}.dump"
+OUT_BASENAME="$(basename "$OUT_FILE")"
+OUT_DIR_ABS="$(cd "$OUT_DIR" && pwd)"
 
 pg_dump "${BACKUP_DATABASE_URL:-$DATABASE_URL}" -Fc -f "$OUT_FILE"
+(cd "$OUT_DIR_ABS" && sha256sum "$OUT_BASENAME" > "${OUT_BASENAME}.sha256")
 
 echo "Backup written to: $OUT_FILE"
+echo "Checksum written to: ${OUT_FILE}.sha256"
