@@ -24,6 +24,7 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   passwordHash String?
+  passwordChangedAt DateTime?
   displayName  String?
   emailVerified Boolean @default(false)
   seenUpdateVersion Int @default(0)

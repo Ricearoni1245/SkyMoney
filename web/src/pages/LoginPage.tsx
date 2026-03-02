@@ -125,6 +125,11 @@ export default function LoginPage() {
               <span className="text-xs text-red-400">{passwordError}</span>
             )}
           </label>
+          <div className="text-right">
+            <Link className="link text-sm" to="/forgot-password">
+              Forgot password?
+            </Link>
+          </div>
           <button className="btn primary" type="submit" disabled={pending}>
             {pending ? "Signing in..." : "Sign in"}
           </button>
