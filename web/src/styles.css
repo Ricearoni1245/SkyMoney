@@ -1355,6 +1355,14 @@ ol > li.bg-\[--color-panel\] { color: var(--color-muted); }
   margin-top: 1.5rem;
 }
 
+.onboarding-top-nav {
+  padding: 0.75rem 1rem;
+}
+
+.onboarding-top-nav .onboarding-actions {
+  margin-top: 0;
+}
+
 .onboarding-btn-next {
   width: 100%;
   padding: 0.875rem 2rem;
@@ -1388,6 +1396,10 @@ ol > li.bg-\[--color-panel\] { color: var(--color-muted); }
   .onboarding-btn-back {
     width: auto;
     min-width: 100px;
+  }
+
+  .onboarding-top-nav .onboarding-actions {
+    justify-content: space-between;
   }
 }
 
@@ -1810,6 +1822,13 @@ html[data-theme="light"].scheme-orange body {
 .settings-add-form .input:first-child {
   flex: 2;
   min-width: 120px;
+}
+
+.settings-add-form-tip {
+  flex: 1 1 100%;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  margin-top: -0.1rem;
 }
 
 .settings-checkbox-label {

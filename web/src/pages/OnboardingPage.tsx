@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState,  } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import CurrencyInput from "../components/CurrencyInput";
@@ -60,8 +60,9 @@ const formatCentsForInput = (cents: number) => {
   return value.replace(/\.00$/, "");
 };
 const parseCurrencyToCents = (value: string) => {
-  const cleaned = value.replace(/[^0-9.]/g, "");
-  const [whole, fraction = ""] = cleaned.split(".");
+  const cleaned = value.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const [whole, ...fractionParts] = cleaned.split(".");
+  const fraction = fractionParts.join("");
   const normalized =
     fraction.length > 0 ? `${whole}.${fraction.slice(0, 2)}` : whole;
   const parsed = Number.parseFloat(normalized || "0");
@@ -548,6 +549,23 @@ export default function OnboardingPage() {
   }
 
   // ── UI
+  const topNavBack = step > 1 ? { label: "Back", onClick: back } : undefined;
+  const topNavNext = step === 6
+    ? {
+        label: saving ? "Setting up your budget..." : "Complete Setup",
+        onClick: handleFinish,
+        disabled: saving,
+      }
+    : step === 5
+      ? { label: "Review Setup", onClick: next, disabled: !canNext5 }
+      : step === 4
+        ? { label: "Continue", onClick: next, disabled: !canNext4 }
+        : step === 3
+          ? { label: "Continue", onClick: next, disabled: !canNext3 }
+          : step === 2
+            ? { label: "Continue", onClick: next, disabled: !canNext2 }
+            : { label: "Continue", onClick: next, disabled: !canNext1 };
+
   return (
     <div className="min-h-screen bg-[--color-bg] fade-in onboarding-page">
       {/* Hero Header */}
@@ -567,6 +585,10 @@ export default function OnboardingPage() {
         {/* Progress Steps */}
         <div>
           <Stepper step={step} />
+        </div>
+
+        <div className="onboarding-top-nav card">
+          <Actions back={topNavBack} next={topNavNext} />
         </div>
 
         {/* Recovery Banner */}
@@ -630,7 +652,9 @@ export default function OnboardingPage() {
             <div className="card stack fade-in onboarding-card">
               <div className="text-center mb-4 sm:mb-6">
                 <h2 className="section-title text-xl">How do you receive income?</h2>
-                <p className="muted text-sm">This helps us optimize your budget allocation</p>
+                <p className="muted text-sm">
+                  This helps us optimize your budget allocation. Next, you'll enter your total budget amount.
+                </p>
               </div>
               
               <div className="grid gap-3 sm:gap-4 md:grid-cols-2 max-w-4xl mx-auto">
@@ -705,7 +729,7 @@ export default function OnboardingPage() {
               <div className="card stack fade-in text-center onboarding-card">
               <h2 className="section-title text-xl">What's your total budget?</h2>
               <p className="muted text-sm mb-4">
-                This is the total amount you plan to allocate across all your expenses and savings
+                This is the total amount you plan to allocate across all your expenses and savings.
               </p>
               
               {incomeType === "regular" && (
@@ -787,6 +811,9 @@ export default function OnboardingPage() {
               )}
               
               <div className="w-full px-2">
+                <p className="muted text-xs mb-2">
+                  Enter your total budget in the amount field below (decimals are supported, e.g. 2450.75).
+                </p>
                 <CurrencyInput
                   className="input text-center text-xl font-bold w-full"
                   value={budgetInput}
