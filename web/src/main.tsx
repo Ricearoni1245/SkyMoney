@@ -57,6 +57,7 @@ const BetaAccessPage = lazy(() => import("./pages/BetaAccessPage"));
 const VerifyPage = lazy(() => import("./pages/VerifyPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const RebalancePage = lazy(() => import("./pages/settings/RebalancePage"));
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -169,10 +170,10 @@ const router = createBrowserRouter(
         }
       />
       <Route
-        path="/settings/rebalance"
+        path="/rebalance"
         element={
           <RequireAuth>
-            <SettingsPage />
+            <RebalancePage />
           </RequireAuth>
         }
       />

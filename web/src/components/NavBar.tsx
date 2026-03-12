@@ -44,6 +44,7 @@ export default function NavBar({
           <NavLink to="/spend" className={linkClass}>Transactions</NavLink>
           <NavLink to="/income" className={linkClass}>Income</NavLink>
           <NavLink to="/transactions" className={linkClass}>Records</NavLink>
+          <NavLink to="/rebalance" className={linkClass}>Rebalance</NavLink>
           <NavLink to="/settings" className={linkClass}>Settings</NavLink>
         </nav>
 
@@ -88,6 +89,7 @@ export default function NavBar({
                 <NavLink to="/spend" className={mobileLinkClass}>Transactions</NavLink>
                 <NavLink to="/income" className={mobileLinkClass}>Income</NavLink>
                 <NavLink to="/transactions" className={mobileLinkClass}>Records</NavLink>
+                <NavLink to="/rebalance" className={mobileLinkClass}>Rebalance</NavLink>
                 <NavLink to="/settings" className={mobileLinkClass}>Settings</NavLink>
               </div>
               <div className="mt-3 border-t border-[--color-border] pt-3 flex items-center justify-between">

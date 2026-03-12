@@ -414,7 +414,7 @@ function CategoriesSettingsInner(
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-semibold">Expense Categories</h2>
           <div className="flex items-center gap-3">
-            <Link className="btn" to="/settings/rebalance">
+            <Link className="btn" to="/rebalance">
               Rebalance pool
             </Link>
             {hasChanges && (
