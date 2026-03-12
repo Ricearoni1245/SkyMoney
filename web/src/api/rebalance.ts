@@ -17,6 +17,7 @@ export type RebalanceInfo = {
 export type ManualRebalanceBody = {
   targets: Array<{ id: string; targetCents: number }>;
   forceLowerSavings?: boolean;
+  confirmOver80?: boolean;
 };
 
 export const rebalanceApi = {
