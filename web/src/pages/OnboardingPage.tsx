@@ -432,7 +432,6 @@ export default function OnboardingPage() {
         const name = f.name.trim();
         if (!name) continue; // skip empties just in case
         try {
-          const amountMode = f.amountMode ?? "fixed";
           const planAmountCents = Math.max(0, f.amountCents || 0);
           const schedule = f.autoPayEnabled
             ? {
@@ -451,8 +450,6 @@ export default function OnboardingPage() {
             name,
             totalCents: planAmountCents,
             fundedCents: 0,
-            amountMode,
-            estimatedCents: amountMode === "estimated" ? planAmountCents : null,
             priority: i + 1,
             dueOn: dueOnISO,
             frequency: f.frequency,

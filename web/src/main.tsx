@@ -169,6 +169,14 @@ const router = createBrowserRouter(
         }
       />
       <Route
+        path="/settings/rebalance"
+        element={
+          <RequireAuth>
+            <SettingsPage />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/health"
         element={
           <RequireAuth>

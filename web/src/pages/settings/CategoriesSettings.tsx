@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import type React from "react";
+import { Link } from "react-router-dom";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -412,9 +413,14 @@ function CategoriesSettingsInner(
       <header className="space-y-1">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-semibold">Expense Categories</h2>
-          {hasChanges && (
-            <span className="text-xs text-amber-400">Unsaved changes</span>
-          )}
+          <div className="flex items-center gap-3">
+            <Link className="btn" to="/settings/rebalance">
+              Rebalance pool
+            </Link>
+            {hasChanges && (
+              <span className="text-xs text-amber-400">Unsaved changes</span>
+            )}
+          </div>
         </div>
         <p className="text-sm muted">
           Decide how every dollar is divided. Percentages must always add up to

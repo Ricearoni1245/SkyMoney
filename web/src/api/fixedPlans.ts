@@ -11,8 +11,6 @@ export type NewPlan = {
   name: string;
   totalCents: number;   // >= 0
   fundedCents?: number; // optional, default 0
-  amountMode?: "fixed" | "estimated";
-  estimatedCents?: number | null;
   priority: number;     // int
   dueOn: string;        // ISO date
   frequency?: "one-time" | "weekly" | "biweekly" | "monthly";

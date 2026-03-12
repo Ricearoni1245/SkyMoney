@@ -10,8 +10,9 @@ import PlansSettings, { type PlansSettingsHandle } from "./PlansSettings";
 import AccountSettings from "./AccountSettings";
 import ThemeSettings from "./ThemeSettings";
 import ReconcileSettings from "./ReconcileSettings";
+import RebalancePage from "./RebalancePage";
 
-type Tab = "categories" | "plans" | "account" | "theme" | "reconcile";
+type Tab = "categories" | "rebalance" | "plans" | "account" | "theme" | "reconcile";
 
 export default function SettingsPage() {
   const location = useLocation();
@@ -21,6 +22,7 @@ export default function SettingsPage() {
     if (location.pathname.includes("/settings/account")) return "account";
     if (location.pathname.includes("/settings/theme")) return "theme";
     if (location.pathname.includes("/settings/reconcile")) return "reconcile";
+    if (location.pathname.includes("/settings/rebalance")) return "rebalance";
     return "categories";
   };
 
@@ -66,6 +68,7 @@ export default function SettingsPage() {
 
   const tabs = [
     { id: "categories" as const, label: "Expenses" },
+    { id: "rebalance" as const, label: "Rebalance" },
     { id: "plans" as const, label: "Fixed Expenses" },
     { id: "account" as const, label: "Account" },
     { id: "theme" as const, label: "Theme" },
@@ -135,6 +138,8 @@ export default function SettingsPage() {
             onDirtyChange={setIsDirty}
           />
         );
+      case "rebalance":
+        return <RebalancePage />;
       case "plans":
         return (
           <PlansSettings ref={plansRef} onDirtyChange={setIsDirty} />

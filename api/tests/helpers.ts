@@ -23,6 +23,7 @@ export async function resetUser(userId: string) {
     prisma.incomeEvent.deleteMany({ where: { userId } }),
     prisma.fixedPlan.deleteMany({ where: { userId } }),
     prisma.variableCategory.deleteMany({ where: { userId } }),
+    prisma.budgetSession.deleteMany({ where: { userId } }),
   ]);
   await prisma.user.deleteMany({ where: { id: userId } });
 }

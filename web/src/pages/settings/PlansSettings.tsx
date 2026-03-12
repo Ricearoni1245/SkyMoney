@@ -449,11 +449,6 @@ const PlansSettings = forwardRef<PlansSettingsHandle, PlansSettingsProps>(
           name: plan.name,
           totalCents: plan.totalCents,
           fundedCents: plan.fundedCents ?? 0,
-          amountMode: plan.amountMode ?? "fixed",
-          estimatedCents:
-            (plan.amountMode ?? "fixed") === "estimated"
-              ? (plan.estimatedCents ?? plan.totalCents)
-              : null,
           priority: plan.priority,
           dueOn: plan.dueOn,
           frequency: plan.frequency,
@@ -502,10 +497,6 @@ const PlansSettings = forwardRef<PlansSettingsHandle, PlansSettingsProps>(
           patch.frequency = local.frequency;
         if ((local.nextPaymentDate ?? null) !== (server.nextPaymentDate ?? null))
           patch.nextPaymentDate = local.nextPaymentDate ?? null;
-        if ((local.amountMode ?? "fixed") !== (server.amountMode ?? "fixed"))
-          patch.amountMode = local.amountMode ?? "fixed";
-        if ((local.estimatedCents ?? null) !== (server.estimatedCents ?? null))
-          patch.estimatedCents = local.estimatedCents ?? 0;
 
         if (Object.keys(patch).length > 0) {
           await fixedPlansApi.update(local.id, patch);
