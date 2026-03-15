@@ -1,26 +1,65 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { betaAccessStorageKey } from "../components/BetaGate";
-
-const ACCESS_CODE = "jodygavemeaccess123";
+import { getSiteAccessStatus, lockSiteAccess, unlockSiteAccess } from "../api/siteAccess";
 
 export default function BetaAccessPage() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
 
-  const isValid = useMemo(() => code.trim() === ACCESS_CODE, [code]);
-  const isUnlocked = useMemo(
-    () => localStorage.getItem(betaAccessStorageKey) === "true",
-    []
+  const [isUnlocked, setIsUnlocked] = useState(
+    localStorage.getItem(betaAccessStorageKey) === "true"
   );
 
-  const handleSubmit = (event: React.FormEvent) => {
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await getSiteAccessStatus();
+        if (!cancelled) setEnabled(!!status.enabled);
+      } catch {
+        if (!cancelled) setEnabled(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    if (!isValid) return;
-    localStorage.setItem(betaAccessStorageKey, "true");
-    navigate("/login", { replace: true });
+    setError("");
+    if (!code.trim()) return;
+    setLoading(true);
+    try {
+      const result = await unlockSiteAccess(code.trim());
+      if (!result.unlocked) {
+        setError("That code doesn’t match. Please try again.");
+        return;
+      }
+      localStorage.setItem(betaAccessStorageKey, "true");
+      setIsUnlocked(true);
+      navigate("/login", { replace: true });
+    } catch (err: any) {
+      setError(err?.message ?? "Unable to unlock access right now.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClearAccess = async () => {
+    localStorage.removeItem(betaAccessStorageKey);
+    setIsUnlocked(false);
+    try {
+      await lockSiteAccess();
+    } catch {
+      // noop
+    }
   };
 
   return (
@@ -28,14 +67,15 @@ export default function BetaAccessPage() {
       <div className="w-full max-w-xl card p-8 sm:p-10">
         <div className="space-y-3">
           <div className="text-xs uppercase tracking-[0.2em] muted">
-            Private beta
+            Under construction
           </div>
           <h1 className="text-3xl sm:text-4xl font-semibold">
-            Welcome to SkyMoney
+            SkyMoney maintenance mode
           </h1>
           <p className="muted">
-            This build is private. If you’ve been given access, enter your code
-            below. If not, reach out to{" "}
+            Public access is temporarily paused while we ship updates. Enter
+            your maintenance access code to continue testing. If you need
+            access, reach out to{" "}
             <a
               href="https://jodyholt.com"
               target="_blank"
@@ -46,6 +86,11 @@ export default function BetaAccessPage() {
             </a>{" "}
             for access.
           </p>
+          {enabled === false && (
+            <p className="text-sm text-emerald-500">
+              Maintenance mode is currently disabled.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -58,6 +103,7 @@ export default function BetaAccessPage() {
                 value={code}
                 onChange={(event) => {
                   setTouched(true);
+                  setError("");
                   setCode(event.target.value);
                 }}
                 placeholder="Enter your code"
@@ -66,28 +112,37 @@ export default function BetaAccessPage() {
             </div>
           </label>
 
-          {touched && code.length > 0 && !isValid && (
+          {touched && code.length > 0 && !!error && (
             <div className="text-sm text-red-500">
-              That code doesn’t match. Please try again.
+              {error}
             </div>
           )}
 
           <button
             type="submit"
             className="btn primary w-full"
-            disabled={!isValid}
+            disabled={!code.trim() || loading}
           >
-            Continue
+            {loading ? "Checking…" : "Continue"}
           </button>
 
           {isUnlocked && (
-            <button
-              type="button"
-              className="btn w-full"
-              onClick={() => navigate("/login")}
-            >
-              I already have access
-            </button>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => navigate("/login")}
+              >
+                I already have access
+              </button>
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={handleClearAccess}
+              >
+                Clear local access
+              </button>
+            </div>
           )}
         </form>
       </div>
