@@ -57,7 +57,8 @@ export default function LoginPage() {
         body: { email, password },
         skipAuthRedirect: true,
       });
-      qc.clear();
+      await qc.invalidateQueries({ queryKey: ["auth", "session"] });
+      await session.refetch();
       navigate(next || "/", { replace: true });
     } catch (err) {
       const status = (err as { status?: number; code?: string })?.status;

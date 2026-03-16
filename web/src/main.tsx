@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "./components/Toast";
 import { RequireAuth } from "./components/RequireAuth";
 import { BetaGate } from "./components/BetaGate";
+import { AuthSessionProvider } from "./hooks/useAuthSession";
 import App from "./App";
 import "./styles.css";
 
@@ -196,9 +197,11 @@ const router = createBrowserRouter(
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>
+      <AuthSessionProvider>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </AuthSessionProvider>
     </QueryClientProvider>
   </React.StrictMode>
 );

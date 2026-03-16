@@ -78,12 +78,13 @@ export default function RegisterPage() {
         skipAuthRedirect: true,
         }
       );
-      qc.clear();
       if (result.needsVerification) {
         navigate(`/verify?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next || "/")}`, {
           replace: true,
         });
       } else {
+        await qc.invalidateQueries({ queryKey: ["auth", "session"] });
+        await session.refetch();
         navigate(next || "/", { replace: true });
       }
     } catch (err) {
