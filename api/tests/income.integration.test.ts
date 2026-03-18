@@ -3,6 +3,7 @@ import request from "supertest";
 import { PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { resetUser } from "./helpers";
+import { randomUUID } from "node:crypto";
 
 // Ensure env BEFORE importing the server
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
@@ -12,6 +13,7 @@ process.env.DATABASE_URL =
 
 const prisma = new PrismaClient();
 let app: FastifyInstance;
+const csrf = randomUUID().replace(/-/g, "");
 
 beforeAll(async () => {
   // dynamic import AFTER env is set
@@ -61,6 +63,8 @@ describe("POST /income integration", () => {
     const res = await request(app.server)
       .post("/income")
       .set("x-user-id", "demo-user-1")
+      .set("x-csrf-token", csrf)
+      .set("Cookie", `csrf=${csrf}`)
       .send({ amountCents: 5000 });
 
     expect(res.status).toBe(200);

@@ -6,9 +6,9 @@ import fastifyJwt from "@fastify/jwt";
 import { randomUUID, createHash, randomInt, randomBytes, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { env } from "./env.js";
-import { PrismaClient, Prisma } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
-import { allocateIncome, allocateIncomeManual, previewAllocation, allocateBudget, applyIrregularIncome, countPayPeriodsBetween, getUserMidnight, getUserMidnightFromDateOnly } from "./allocator.js";
+import { getUserMidnight, getUserMidnightFromDateOnly } from "./allocator.js";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { rolloverFixedPlans } from "./jobs/rollover.js";
 import healthRoutes from "./routes/health.js";
@@ -18,6 +18,9 @@ import authAccountRoutes from "./routes/auth-account.js";
 import variableCategoriesRoutes from "./routes/variable-categories.js";
 import transactionsRoutes from "./routes/transactions.js";
 import fixedPlansRoutes from "./routes/fixed-plans.js";
+import incomeRoutes from "./routes/income.js";
+import paydayRoutes from "./routes/payday.js";
+import budgetRoutes from "./routes/budget.js";
 
 export type AppConfig = typeof env;
 
@@ -171,12 +174,6 @@ const addMonths = (date: Date, months: number) => {
   const next = new Date(date);
   next.setMonth(next.getMonth() + months);
   return next;
-};
-
-const logDebug = (app: FastifyInstance, message: string, data?: Record<string, unknown>) => {
-  if (!isProd) {
-    app.log.info(data ?? {}, message);
-  }
 };
 
 const ensureCsrfCookie = (reply: any, existing?: string) => {
@@ -888,12 +885,6 @@ app.decorate("ensureUser", async (userId: string) => {
   }
 });
 
-const AllocationOverrideSchema = z.object({
-  type: z.enum(["fixed", "variable"]),
-  id: z.string().min(1),
-  amountCents: z.number().int().nonnegative(),
-});
-
 await app.register(sessionRoutes, {
   config,
   cookieDomain,
@@ -951,6 +942,19 @@ await app.register(fixedPlansRoutes, {
   computeWithdrawShares,
   calculateNextDueDate,
   toBig,
+});
+await app.register(incomeRoutes, {
+  mutationRateLimit,
+});
+await app.register(paydayRoutes, {
+  mutationRateLimit,
+  isProd,
+});
+await app.register(budgetRoutes, {
+  mutationRateLimit,
+  computeDepositShares,
+  computeWithdrawShares,
+  isProd,
 });
 
 app.get("/site-access/status", async (req) => {
@@ -1376,402 +1380,6 @@ app.get("/crisis-status", async (req) => {
     active: crisisPlans.length > 0,
     plans: crisisPlans,
   };
-});
-
-// ----- Income allocation -----
-app.post("/income", mutationRateLimit, async (req, reply) => {
-  const Body = z.object({
-    amountCents: z.number().int().nonnegative(),
-    overrides: z.array(AllocationOverrideSchema).optional(),
-    occurredAtISO: z.string().datetime().optional(),
-    note: z.string().trim().max(500).optional(),
-    isScheduledIncome: z.boolean().optional(),
-  });
-  const parsed = Body.safeParse(req.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ message: "Invalid amount" });
-  }
-
-  const userId = req.userId;
-  const amountCentsNum = Math.max(0, Math.floor(parsed.data.amountCents | 0));
-  const overrides = (parsed.data.overrides ?? []).filter((o) => o.amountCents > 0);
-  const note = parsed.data.note?.trim() ? parsed.data.note.trim() : null;
-  const isScheduledIncome = parsed.data.isScheduledIncome ?? false;
-  const postedAt = parsed.data.occurredAtISO ? new Date(parsed.data.occurredAtISO) : new Date();
-  const postedAtISO = postedAt.toISOString();
-  const incomeId = randomUUID();
-
-  if (overrides.length > 0) {
-    const manual = await allocateIncomeManual(
-      app.prisma,
-      userId,
-      amountCentsNum,
-      postedAtISO,
-      incomeId,
-      overrides,
-      note
-    );
-    return manual;
-  }
-
-  const result = await allocateIncome(app.prisma, userId, amountCentsNum, postedAtISO, incomeId, note, isScheduledIncome);
-  return result;
-});
-
-app.get("/income/history", async (req) => {
-  const userId = req.userId;
-  const events = await app.prisma.incomeEvent.findMany({
-    where: { userId },
-    orderBy: { postedAt: "desc" },
-    take: 5,
-    select: { id: true, postedAt: true, amountCents: true },
-  });
-  if (events.length === 0) return [];
-  const allocations = await app.prisma.allocation.findMany({
-    where: { userId, incomeId: { in: events.map((e) => e.id) } },
-    select: { incomeId: true, kind: true, amountCents: true },
-  });
-  const sums = new Map<
-    string,
-    { fixed: number; variable: number }
-  >();
-  for (const alloc of allocations) {
-    if (!alloc.incomeId) continue;
-    const entry = sums.get(alloc.incomeId) ?? { fixed: 0, variable: 0 };
-    const value = Number(alloc.amountCents ?? 0n);
-    if (alloc.kind === "fixed") entry.fixed += value;
-    else entry.variable += value;
-    sums.set(alloc.incomeId, entry);
-  }
-  return events.map((event) => {
-    const totals = sums.get(event.id) ?? { fixed: 0, variable: 0 };
-    return {
-      id: event.id,
-      postedAt: event.postedAt,
-      amountCents: Number(event.amountCents ?? 0n),
-      fixedTotal: totals.fixed,
-      variableTotal: totals.variable,
-    };
-  });
-});
-
-// ----- Income preview -----
-app.post("/income/preview", async (req, reply) => {
-  const Body = z.object({
-    amountCents: z.number().int().nonnegative(),
-    occurredAtISO: z.string().datetime().optional(),
-    isScheduledIncome: z.boolean().optional(),
-  });
-  const parsed = Body.safeParse(req.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ message: "Invalid amount" });
-  }
-
-  const userId = req.userId;
-  const result = await previewAllocation(
-    app.prisma,
-    userId,
-    parsed.data.amountCents,
-    parsed.data.occurredAtISO,
-    parsed.data.isScheduledIncome ?? false
-  );
-
-  return result;
-});
-
-// ----- Payday Management -----
-app.get("/payday/status", async (req, reply) => {
-  const userId = req.userId;
-  const Query = z.object({
-    debugNow: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  });
-  const query = Query.safeParse(req.query);
-  
-  logDebug(app, "Payday status check started", { userId });
-  
-  const [user, paymentPlansCount] = await Promise.all([
-    app.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        incomeType: true,
-        incomeFrequency: true,
-        firstIncomeDate: true,
-        pendingScheduledIncome: true,
-        timezone: true,
-      },
-    }),
-    app.prisma.fixedPlan.count({
-      where: { 
-        userId,
-        paymentSchedule: { not: Prisma.DbNull },
-      },
-    }),
-  ]);
-
-  if (!user) {
-    if (!isProd) {
-      app.log.warn({ userId }, "User not found");
-    }
-    return reply.code(404).send({ message: "User not found" });
-  }
-
-  logDebug(app, "Payday user data retrieved", {
-    userId,
-    incomeType: user.incomeType,
-    incomeFrequency: user.incomeFrequency,
-    firstIncomeDate: user.firstIncomeDate?.toISOString(),
-    pendingScheduledIncome: user.pendingScheduledIncome,
-    paymentPlansCount,
-  });
-
-  // Only relevant for regular income users with payment plans
-  const hasPaymentPlans = paymentPlansCount > 0;
-  const isRegularUser = user.incomeType === "regular";
-  
-  if (!isRegularUser || !hasPaymentPlans || !user.firstIncomeDate) {
-    logDebug(app, "Payday check skipped - not applicable", {
-      userId,
-      isRegularUser,
-      hasPaymentPlans,
-      hasFirstIncomeDate: !!user.firstIncomeDate,
-    });
-    return {
-      shouldShowOverlay: false,
-      pendingScheduledIncome: false,
-      nextPayday: null,
-    };
-  }
-
-  // Calculate next expected payday using the imported function with user's timezone
-  const { calculateNextPayday, isWithinPaydayWindow } = await import("./allocator.js");
-  const userTimezone = user.timezone || "America/New_York";
-  const debugNow = query.success ? query.data.debugNow : undefined;
-  const now = debugNow
-    ? fromZonedTime(new Date(`${debugNow}T00:00:00`), userTimezone)
-    : new Date();
-  const nextPayday = calculateNextPayday(user.firstIncomeDate, user.incomeFrequency, now, userTimezone);
-  const isPayday = isWithinPaydayWindow(now, nextPayday, 0, userTimezone);
-  const dayStart = getUserMidnight(userTimezone, now);
-  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1);
-  const scheduledIncomeToday = await app.prisma.incomeEvent.findFirst({
-    where: {
-      userId,
-      isScheduledIncome: true,
-      postedAt: {
-        gte: dayStart,
-        lte: dayEnd,
-      },
-    },
-    select: { id: true },
-  });
-
-  logDebug(app, "Payday calculation complete", {
-    userId,
-    now: now.toISOString(),
-    firstIncomeDate: user.firstIncomeDate.toISOString(),
-    nextPayday: nextPayday.toISOString(),
-    isPayday,
-    pendingScheduledIncome: user.pendingScheduledIncome,
-    scheduledIncomeToday: !!scheduledIncomeToday,
-    shouldShowOverlay: isPayday && !scheduledIncomeToday,
-  });
-
-  return {
-    shouldShowOverlay: isPayday && !scheduledIncomeToday,
-    pendingScheduledIncome: !scheduledIncomeToday,
-    nextPayday: nextPayday.toISOString(),
-  };
-});
-
-app.post("/payday/dismiss", mutationRateLimit, async (req, reply) => {
-  return { ok: true };
-});
-
-// ----- Budget allocation (for irregular income) -----
-const BudgetBody = z.object({
-  newIncomeCents: z.number().int().nonnegative(),
-  fixedExpensePercentage: z.number().min(0).max(100).default(30),
-  postedAtISO: z.string().datetime().optional(),
-});
-
-app.post("/budget/allocate", mutationRateLimit, async (req, reply) => {
-  const parsed = BudgetBody.safeParse(req.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ message: "Invalid budget data" });
-  }
-
-  const userId = req.userId;
-  
-  try {
-    const result = await allocateBudget(
-      app.prisma,
-      userId,
-      parsed.data.newIncomeCents,
-      parsed.data.fixedExpensePercentage,
-      parsed.data.postedAtISO
-    );
-    return result;
-  } catch (error: any) {
-    app.log.error(
-      { error, userId, body: isProd ? undefined : parsed.data },
-      "Budget allocation failed"
-    );
-    return reply.code(500).send({ message: "Budget allocation failed" });
-  }
-});
-
-// Endpoint for irregular income onboarding - actually funds accounts
-app.post("/budget/fund", mutationRateLimit, async (req, reply) => {
-  const parsed = BudgetBody.safeParse(req.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ message: "Invalid budget data" });
-  }
-
-  const userId = req.userId;
-  const incomeId = `onboarding-${userId}-${Date.now()}`;
-  
-  try {
-    const result = await applyIrregularIncome(
-      app.prisma,
-      userId,
-      parsed.data.newIncomeCents,
-      parsed.data.fixedExpensePercentage,
-      parsed.data.postedAtISO || new Date().toISOString(),
-      incomeId,
-      "Initial budget setup"
-    );
-    return result;
-  } catch (error: any) {
-    app.log.error(
-      { error, userId, body: isProd ? undefined : parsed.data },
-      "Budget funding failed"
-    );
-    return reply.code(500).send({ message: "Budget funding failed" });
-  }
-});
-
-const ReconcileBody = z.object({
-  bankTotalCents: z.number().int().nonnegative(),
-});
-
-app.post("/budget/reconcile", mutationRateLimit, async (req, reply) => {
-  const parsed = ReconcileBody.safeParse(req.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ message: "Invalid reconciliation data" });
-  }
-
-  const userId = req.userId;
-  const desiredTotal = parsed.data.bankTotalCents;
-
-  return await app.prisma.$transaction(async (tx) => {
-    const categories = await tx.variableCategory.findMany({
-      where: { userId },
-      select: { id: true, percent: true, balanceCents: true },
-    });
-    if (categories.length === 0) {
-      return reply.code(400).send({
-        ok: false,
-        code: "NO_CATEGORIES",
-        message: "Create at least one expense category before reconciling.",
-      });
-    }
-
-    const plans = await tx.fixedPlan.findMany({
-      where: { userId },
-      select: { fundedCents: true, currentFundedCents: true },
-    });
-    const fixedFundedCents = plans.reduce(
-      (sum, plan) =>
-        sum + Number(plan.currentFundedCents ?? plan.fundedCents ?? 0n),
-      0
-    );
-    const variableTotal = categories.reduce(
-      (sum, cat) => sum + Number(cat.balanceCents ?? 0n),
-      0
-    );
-    const currentTotal = variableTotal + fixedFundedCents;
-    const delta = desiredTotal - currentTotal;
-
-    if (delta === 0) {
-      return {
-        ok: true,
-        deltaCents: 0,
-        currentTotalCents: currentTotal,
-        newTotalCents: currentTotal,
-      };
-    }
-
-    if (desiredTotal < fixedFundedCents) {
-      return reply.code(400).send({
-        ok: false,
-        code: "BELOW_FIXED_FUNDED",
-        message: `Bank total cannot be below funded fixed expenses (${fixedFundedCents} cents).`,
-      });
-    }
-
-    if (delta > 0) {
-      const shareResult = computeDepositShares(categories, delta);
-      if (!shareResult.ok) {
-        return reply.code(400).send({
-          ok: false,
-          code: "NO_PERCENT",
-          message: "No category percentages available.",
-        });
-      }
-      for (const share of shareResult.shares) {
-        if (share.share <= 0) continue;
-        await tx.variableCategory.update({
-          where: { id: share.id },
-          data: { balanceCents: { increment: BigInt(share.share) } },
-        });
-      }
-    } else {
-      const amountToRemove = Math.abs(delta);
-      if (amountToRemove > variableTotal) {
-        return reply.code(400).send({
-          ok: false,
-          code: "INSUFFICIENT_BALANCE",
-          message: "Available budget is lower than the adjustment amount.",
-        });
-      }
-      const shareResult = computeWithdrawShares(categories, amountToRemove);
-      if (!shareResult.ok) {
-        return reply.code(400).send({
-          ok: false,
-          code: "INSUFFICIENT_BALANCE",
-          message: "Available budget is lower than the adjustment amount.",
-        });
-      }
-      for (const share of shareResult.shares) {
-        if (share.share <= 0) continue;
-        await tx.variableCategory.update({
-          where: { id: share.id },
-          data: { balanceCents: { decrement: BigInt(share.share) } },
-        });
-      }
-    }
-
-    await tx.transaction.create({
-      data: {
-        userId,
-        occurredAt: new Date(),
-        kind: "balance_adjustment",
-        amountCents: BigInt(Math.abs(delta)),
-        note:
-          delta > 0
-            ? "Balance reconciliation: increase"
-            : "Balance reconciliation: decrease",
-        isReconciled: true,
-      },
-    });
-
-    return {
-      ok: true,
-      deltaCents: delta,
-      currentTotalCents: currentTotal,
-      newTotalCents: desiredTotal,
-    };
-  });
 });
 
   return app;
