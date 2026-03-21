@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { getUserMidnightFromDateOnly } from "../allocator.js";
+import { getUserTimezone } from "../services/user-context.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -273,9 +274,7 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
   app.get("/crisis-status", async (req) => {
     const userId = req.userId;
     const now = new Date();
-    const userTimezone =
-      (await app.prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }))?.timezone ??
-      "America/New_York";
+    const userTimezone = await getUserTimezone(app.prisma, userId);
     const { getUserMidnight } = await import("../allocator.js");
     const userNow = getUserMidnight(userTimezone, now);
 

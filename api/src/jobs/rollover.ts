@@ -4,8 +4,10 @@ import { getUserMidnight, getUserMidnightFromDateOnly } from "../allocator.js";
 
 const addDaysInTimezone = (date: Date, days: number, timezone: string) => {
   const zoned = toZonedTime(date, timezone);
-  zoned.setUTCDate(zoned.getUTCDate() + days);
-  zoned.setUTCHours(0, 0, 0, 0);
+  // Advance by calendar days in the user's local timezone, then normalize
+  // to local midnight before converting back to UTC for storage.
+  zoned.setDate(zoned.getDate() + days);
+  zoned.setHours(0, 0, 0, 0);
   return fromZonedTime(zoned, timezone);
 };
 

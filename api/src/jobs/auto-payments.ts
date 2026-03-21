@@ -196,64 +196,64 @@ export function calculateNextPaymentDate(
   timezone: string
 ): Date {
   const next = toZonedTime(currentDate, timezone);
-  const hours = next.getUTCHours();
-  const minutes = next.getUTCMinutes();
-  const seconds = next.getUTCSeconds();
-  const ms = next.getUTCMilliseconds();
+  const hours = next.getHours();
+  const minutes = next.getMinutes();
+  const seconds = next.getSeconds();
+  const ms = next.getMilliseconds();
 
   switch (schedule.frequency) {
     case "daily":
-      next.setUTCDate(next.getUTCDate() + 1);
+      next.setDate(next.getDate() + 1);
       break;
       
     case "weekly":
       // Move to next occurrence of specified day of week
       {
         const targetDay = schedule.dayOfWeek ?? 0;
-        const currentDay = next.getUTCDay();
+        const currentDay = next.getDay();
         const daysUntilTarget = (targetDay - currentDay + 7) % 7;
-        next.setUTCDate(next.getUTCDate() + (daysUntilTarget || 7));
+        next.setDate(next.getDate() + (daysUntilTarget || 7));
       }
       break;
 
     case "biweekly":
       {
-        const targetDay = schedule.dayOfWeek ?? next.getUTCDay();
-        const currentDay = next.getUTCDay();
+        const targetDay = schedule.dayOfWeek ?? next.getDay();
+        const currentDay = next.getDay();
         let daysUntilTarget = (targetDay - currentDay + 7) % 7;
         // ensure at least one full week gap to make it biweekly
         daysUntilTarget = daysUntilTarget === 0 ? 14 : daysUntilTarget + 7;
-        next.setUTCDate(next.getUTCDate() + daysUntilTarget);
+        next.setDate(next.getDate() + daysUntilTarget);
       }
       break;
       
     case "monthly":
       {
-        const targetDay = schedule.dayOfMonth ?? next.getUTCDate();
+        const targetDay = schedule.dayOfMonth ?? next.getDate();
         // Avoid month overflow (e.g., Jan 31 -> Feb) by resetting to day 1 before adding months.
-        next.setUTCDate(1);
-        next.setUTCMonth(next.getUTCMonth() + 1);
+        next.setDate(1);
+        next.setMonth(next.getMonth() + 1);
         const lastDay = getLastDayOfMonth(next);
-        next.setUTCDate(Math.min(targetDay, lastDay));
+        next.setDate(Math.min(targetDay, lastDay));
       }
       break;
 
     case "custom":
       {
         const days = schedule.everyNDays && schedule.everyNDays > 0 ? schedule.everyNDays : periodDays;
-        next.setUTCDate(next.getUTCDate() + days);
+        next.setDate(next.getDate() + days);
       }
       break;
       
     default:
       // Fallback to periodDays
-      next.setUTCDate(next.getUTCDate() + periodDays);
+      next.setDate(next.getDate() + periodDays);
   }
 
-  next.setUTCHours(hours, minutes, seconds, ms);
+  next.setHours(hours, minutes, seconds, ms);
   return fromZonedTime(next, timezone);
 }
 
 function getLastDayOfMonth(date: Date): number {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 }
