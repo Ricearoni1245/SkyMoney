@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { rebalanceApi, type RebalanceCategory } from "../../api/rebalance";
 import CurrencyInput from "../../components/CurrencyInput";
 import { useToast } from "../../components/Toast";
+
+const REBALANCE_SCROLL_NUDGE_SEEN_KEY = "rebalance.scroll.nudge.v1";
 
 function sum(values: number[]) {
   return values.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
@@ -52,6 +54,8 @@ export default function RebalancePage() {
   const [adjustId, setAdjustId] = useState<string>("");
   const [adjustValue, setAdjustValue] = useState<string>("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollCue, setScrollCue] = useState({ left: false, right: false });
 
   useEffect(() => {
     if (data?.categories) {
@@ -59,6 +63,66 @@ export default function RebalancePage() {
       setAdjustId(data.categories[0]?.id ?? "");
     }
   }, [data?.categories]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.localStorage.getItem(REBALANCE_SCROLL_NUDGE_SEEN_KEY) === "1") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = tableScrollRef.current;
+    if (!el) return;
+
+    let backTimer: number | null = null;
+    const raf = window.requestAnimationFrame(() => {
+      const hasHorizontalOverflow = el.scrollWidth > el.clientWidth + 8;
+      if (!hasHorizontalOverflow) return;
+
+      const nudgeDistance = Math.min(64, Math.max(24, Math.round(el.clientWidth * 0.2)));
+      const startLeft = el.scrollLeft;
+      el.scrollTo({ left: startLeft + nudgeDistance, behavior: "smooth" });
+      backTimer = window.setTimeout(() => {
+        el.scrollTo({ left: startLeft, behavior: "smooth" });
+      }, 700);
+      window.localStorage.setItem(REBALANCE_SCROLL_NUDGE_SEEN_KEY, "1");
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (backTimer !== null) window.clearTimeout(backTimer);
+    };
+  }, [rows.length]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const el = tableScrollRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    const updateCue = () => {
+      const hasOverflow = el.scrollWidth > el.clientWidth + 8;
+      if (!hasOverflow) {
+        setScrollCue((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+        return;
+      }
+      const left = el.scrollLeft > 4;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setScrollCue((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+
+    const handleScrollOrResize = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(updateCue);
+    };
+
+    updateCue();
+    el.addEventListener("scroll", handleScrollOrResize, { passive: true });
+    window.addEventListener("resize", handleScrollOrResize);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      el.removeEventListener("scroll", handleScrollOrResize);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [rows.length]);
 
   const available = data?.availableCents ?? 0;
   const total = useMemo(() => sum(rows.map((r) => r.targetCents)), [rows]);
@@ -259,40 +323,61 @@ export default function RebalancePage() {
           </button>
         </div>
 
-        <div className="overflow-auto rounded-2xl border border-[--color-border]/50 bg-[--color-panel]">
-          <table className="w-full text-sm">
-            <thead className="bg-[--color-surface]">
-              <tr className="text-left">
-                <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Category</th>
-                <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Current</th>
-                <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Percent</th>
-                <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Target</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-t border-[--color-border]/30">
-                  <td className="py-3 px-4 font-medium flex items-center gap-2">
-                    {row.name}
-                    {row.isSavings ? <span className="badge badge-ghost">Savings</span> : null}
-                  </td>
-                  <td className="py-3 px-4 font-mono">${(row.balanceCents / 100).toFixed(2)}</td>
-                  <td className="py-3 px-4">{row.percent}%</td>
-                  <td className="py-3 px-4">
-                    <CurrencyInput
-                      className="input w-32"
-                      valueCents={row.targetCents}
-                      onChange={(cents) =>
-                        setRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, targetCents: cents } : r))
-                        )
-                      }
-                    />
-                  </td>
+        <div className="relative">
+          <div
+            ref={tableScrollRef}
+            className="overflow-auto rounded-2xl border border-[--color-border]/50 bg-[--color-panel]"
+          >
+            <table className="w-full text-sm">
+              <thead className="bg-[--color-surface]">
+                <tr className="text-left">
+                  <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Category</th>
+                  <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Current</th>
+                  <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Percent</th>
+                  <th className="py-3 px-4 text-xs uppercase tracking-wide muted">Target</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="border-t border-[--color-border]/30">
+                    <td className="py-3 px-4 font-medium flex items-center gap-2">
+                      {row.name}
+                      {row.isSavings ? <span className="badge badge-ghost">Savings</span> : null}
+                    </td>
+                    <td className="py-3 px-4 font-mono">${(row.balanceCents / 100).toFixed(2)}</td>
+                    <td className="py-3 px-4">{row.percent}%</td>
+                    <td className="py-3 px-4">
+                      <CurrencyInput
+                        className="input w-32"
+                        valueCents={row.targetCents}
+                        onChange={(cents) =>
+                          setRows((prev) =>
+                            prev.map((r) => (r.id === row.id ? { ...r, targetCents: cents } : r))
+                          )
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {scrollCue.left && (
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[--color-panel] to-transparent"
+              aria-hidden="true"
+            />
+          )}
+          {scrollCue.right && (
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-end bg-gradient-to-l from-[--color-panel] to-transparent pr-1"
+              aria-hidden="true"
+            >
+              <span className="rounded border border-[--color-border] bg-[--color-bg]/80 px-1.5 py-0.5 text-[11px] font-semibold text-[--color-muted]">
+                →
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

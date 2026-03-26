@@ -55,6 +55,16 @@ export type DashboardResponse = {
     incomeCents: number;
     spendCents: number;
   }>;
+  trendWindow?: {
+    page: number;
+    months: number;
+    canGoNewer: boolean;
+    canGoOlder: boolean;
+    hasTransactionsOlderThanSixMonths: boolean;
+    startLabel: string;
+    endLabel: string;
+    label: string;
+  };
   upcomingPlans: Array<{ id: string; name: string; dueOn: string; remainingCents: number }>;
   savingsTargets: Array<{
     id: string;
@@ -79,10 +89,22 @@ export type DashboardResponse = {
   };
 };
 
-export function useDashboard(enabled = true) {
+export type DashboardQueryOptions = {
+  trendPage?: number;
+  trendMonths?: number;
+};
+
+export function useDashboard(enabled = true, options?: DashboardQueryOptions) {
+  const trendPage = Math.max(0, options?.trendPage ?? 0);
+  const trendMonths = Math.min(12, Math.max(1, options?.trendMonths ?? 6));
+
   return useQuery({
-    queryKey: ["dashboard"],
-    queryFn: () => apiGet<DashboardResponse>("/dashboard"),
+    queryKey: ["dashboard", trendPage, trendMonths],
+    queryFn: () =>
+      apiGet<DashboardResponse>("/dashboard", {
+        trendPage,
+        trendMonths,
+      }),
     staleTime: 10_000,
     enabled,
   });
