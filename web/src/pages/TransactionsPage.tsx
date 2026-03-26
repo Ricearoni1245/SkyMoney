@@ -15,7 +15,7 @@ export default function TransactionsPage() {
   const [catFilter, setCatFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<"month" | "30" | "all">("month");
   const [page, setPage] = useState(1);
-  const limit = 100;
+  const limit = 10;
 
   // Get current date in user's timezone
   const todayStr = getTodayInTimezone(userTimezone);
@@ -53,14 +53,16 @@ export default function TransactionsPage() {
   const total = txQuery.data?.total ?? 0;
 
   const catOptions = useMemo(() => {
-    if (transactions.length === 0) return [];
-    const buckets = new Map<string, string>();
-    transactions.forEach((t) => {
-      if (t.categoryId && t.categoryName) buckets.set(t.categoryId, t.categoryName);
-      if (t.planId && t.planName) buckets.set(t.planId, t.planName);
-    });
-    return Array.from(buckets.entries()).map(([id, name]) => ({ id, name }));
-  }, [transactions]);
+    const categoryOptions = (dashboard?.variableCategories ?? []).map((c) => ({
+      id: c.id,
+      name: c.name,
+    }));
+    const planOptions = (dashboard?.fixedPlans ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+    }));
+    return [...categoryOptions, ...planOptions];
+  }, [dashboard?.variableCategories, dashboard?.fixedPlans]);
 
 
 
@@ -74,7 +76,7 @@ export default function TransactionsPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             className="input w-full sm:w-56"
-            placeholder="Search..."
+            placeholder="Search category, note, amount, or date..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

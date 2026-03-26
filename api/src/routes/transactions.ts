@@ -34,6 +34,39 @@ type TransactionsRoutesOptions = {
 };
 
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const parseDateSearchTerm = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (isDate(trimmed)) return trimmed;
+
+  const match = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (!match) return null;
+
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  const year = Number(match[3]);
+  if (
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    !Number.isInteger(year) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+
+  const normalized = new Date(Date.UTC(year, month - 1, day));
+  if (
+    normalized.getUTCFullYear() !== year ||
+    normalized.getUTCMonth() + 1 !== month ||
+    normalized.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
 
 const transactionsRoutes: FastifyPluginAsync<TransactionsRoutesOptions> = async (
   app,
@@ -518,8 +551,14 @@ const transactionsRoutes: FastifyPluginAsync<TransactionsRoutesOptions> = async 
     if (typeof q === "string" && q.trim() !== "") {
       const qTrim = q.trim();
       const asCents = opts.parseCurrencyToCents(qTrim);
+      const asDate = parseDateSearchTerm(qTrim);
       if (asCents > 0) {
         flexibleOr.push({ amountCents: opts.toBig(asCents) });
+      }
+      if (asDate) {
+        flexibleOr.push({
+          occurredAt: getUserDateRangeFromDateOnly(userTimezone, asDate, asDate),
+        });
       }
       flexibleOr.push({ note: { contains: qTrim, mode: "insensitive" } });
       flexibleOr.push({ category: { name: { contains: qTrim, mode: "insensitive" } } });

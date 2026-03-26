@@ -74,6 +74,7 @@ const defaultSchedule = (): AutoPaySchedule => ({
 });
 const DEFAULT_SAVINGS_PERCENT = 20;
 const MIN_SAVINGS_PERCENT = DEFAULT_SAVINGS_PERCENT;
+const ONBOARDING_SEED_NOTE_MARKER = "[onboarding-seed]";
 const normalizeCategoryName = (value: string) => value.trim().toLowerCase();
 const normalizePercentValue = (value: unknown) => {
   const parsed =
@@ -476,7 +477,10 @@ export default function OnboardingPage() {
           });
         } else {
           // Use regular income allocation for regular income
-          await apiPost("/income", { amountCents: budgetCents });
+          await apiPost("/income", {
+            amountCents: budgetCents,
+            note: `Initial budget setup ${ONBOARDING_SEED_NOTE_MARKER}`,
+          });
         }
       }
 

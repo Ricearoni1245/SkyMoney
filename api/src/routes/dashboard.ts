@@ -3,6 +3,7 @@ import { getUserMidnightFromDateOnly } from "../allocator.js";
 import { getUserTimezone } from "../services/user-context.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ONBOARDING_SEED_NOTE_MARKER = "[onboarding-seed]";
 
 const monthKey = (date: Date) =>
   `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -30,7 +31,7 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
     const now = new Date();
     const dashboardTxKinds = ["variable_spend", "fixed_payment"];
 
-    const [cats, plans, recentTxs, agg, allocAgg, incomeEvents, spendTxs, user] = await Promise.all([
+    const [cats, plans, recentTxs, agg, allocAgg, incomeEvents, firstIncomeEvent, spendTxs, user] = await Promise.all([
       app.prisma.variableCategory.findMany({
         where: { userId },
         orderBy: [{ priority: "asc" }, { name: "asc" }],
@@ -54,8 +55,16 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
         _sum: { amountCents: true },
       }),
       app.prisma.incomeEvent.findMany({
-        where: { userId, postedAt: { gte: rangeStart } },
-        select: { postedAt: true, amountCents: true },
+        where: {
+          userId,
+          postedAt: { gte: rangeStart },
+        },
+        select: { id: true, postedAt: true, amountCents: true, note: true },
+      }),
+      app.prisma.incomeEvent.findFirst({
+        where: { userId },
+        orderBy: { postedAt: "asc" },
+        select: { id: true },
       }),
       app.prisma.transaction.findMany({
         where: {
@@ -140,8 +149,17 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
     };
     const percentTotal = cats.reduce((sum, cat) => sum + cat.percent, 0);
 
+    const filteredIncomeEvents = incomeEvents.filter((evt) => {
+      if (evt.id.startsWith("onboarding-")) return false;
+      const note = evt.note?.trim().toLowerCase() ?? "";
+      if (note.includes(ONBOARDING_SEED_NOTE_MARKER)) return false;
+      // Legacy onboarding seed for regular users before explicit marker.
+      if (evt.id === firstIncomeEvent?.id && note.includes("initial budget setup")) return false;
+      return true;
+    });
+
     const incomeByMonth = new Map<string, number>();
-    incomeEvents.forEach((evt) => {
+    filteredIncomeEvents.forEach((evt) => {
       const key = monthKey(evt.postedAt);
       incomeByMonth.set(key, (incomeByMonth.get(key) ?? 0) + Number(evt.amountCents ?? 0n));
     });

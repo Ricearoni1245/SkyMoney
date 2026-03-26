@@ -294,9 +294,6 @@ export default function IncomePage() {
     const payload: CreateIncomeInput = {
       amountCents,
     };
-    if (debugNowISO) {
-      payload.occurredAtISO = debugNowISO;
-    }
 
     const trimmedNote = notes.trim();
     if (trimmedNote) {
