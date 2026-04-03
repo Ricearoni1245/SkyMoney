@@ -1300,9 +1300,6 @@ function RecentTransactionsPanel({
       <div className="space-y-3">
         <h2 className="font-semibold">{title}</h2>
         {rangeLabel ? <div className="text-xs muted">{rangeLabel}</div> : null}
-        <div className="text-xs muted">
-          Tip: Records defaults to This month ({currentMonthLabel}).
-        </div>
         <EmptyState
           message="No transactions yet"
           actionLabel="Record one"
@@ -1315,9 +1312,6 @@ function RecentTransactionsPanel({
     <div className="space-y-3">
       <h2 className="font-semibold">{title}</h2>
       {rangeLabel ? <div className="text-xs muted">{rangeLabel}</div> : null}
-      <div className="text-xs muted">
-        Tip: Records defaults to This month ({currentMonthLabel}).
-      </div>
       
       {/* Desktop table view */}
       <div className="hidden sm:block border rounded-xl overflow-x-auto">

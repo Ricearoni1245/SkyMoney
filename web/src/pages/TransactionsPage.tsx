@@ -64,12 +64,24 @@ export default function TransactionsPage() {
     return [...categoryOptions, ...planOptions];
   }, [dashboard?.variableCategories, dashboard?.fixedPlans]);
 
+  const currentMonthLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+      }).format(new Date()),
+    []
+  );
+
 
 
   return (
     <div className="fade-in space-y-8">
       <header className="row">
         <h1 className="text-xl font-bold">Records</h1>
+        <div className="text-xs muted mt-1">
+          Tip: Records defaults to This month ({currentMonthLabel}).
+        </div>
       </header>
 
       <div className="topnav p-3 rounded-xl sticky top-14 z-10" style={{ backdropFilter: "blur(8px)" }}>
