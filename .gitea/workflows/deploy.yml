@@ -15,7 +15,7 @@ jobs:
           set -euo pipefail
           cd api
           npm ci
-          npm audit --omit=dev --json > /tmp/skymoney-api-audit.json || true
+          npm audit --omit=dev --audit-level=high --json > /tmp/skymoney-api-audit.json || true
           node -e '
             const fs = require("fs");
             const report = JSON.parse(fs.readFileSync("/tmp/skymoney-api-audit.json", "utf8"));
