@@ -78,6 +78,7 @@ prisma/*.db-journal
 **/prisma/*.db-journal
 data/
 tmp/
+.tmp/
 
 # Docker / local infra artifacts
 docker-compose.override.yml

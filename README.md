@@ -5,6 +5,14 @@ In order for the system to properly function with all background workers, the de
 - The reason the session is not working currently is because the API runs within docker compose and all the workers can not function (auth for example). 
  
  
+## Security note for public readers
+
+This repository intentionally excludes local secret files such as `.env`, `.env.localdev`, web env files, cookie jars, private keys, local databases, and generated scan reports through `.gitignore`.
+
+Any secret-looking values in tests are deterministic fake fixtures used only to exercise auth and security behavior. They are not production credentials and must not be reused for deployment. Real deployments should provide `DATABASE_URL`, JWT signing secrets, cookie secrets, SMTP credentials, and any other sensitive values through environment variables or the deployment platform's secret manager.
+
+If this repository was ever private and contained real secrets, those secrets should be rotated and the public history should be scanned before publication.
+
  # Deploy via Docker (Gitea Actions)
 
 This document lists the changes needed to switch your deployment to **Docker Compose** so all services (api, web, scheduler, postgres, etc.) start automatically on deploy.
