@@ -1,0 +1,85 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output and caches
+dist/
+build/
+coverage/
+.cache/
+.vite/
+**/.vite/
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+
+# Logs and runtime files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.pid
+*.pid.lock
+
+# Local environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+.envrc
+.envrc.*
+
+# Credential and key material
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.ppk
+*credentials*.json
+*service-account*.json
+firebase-adminsdk-*.json
+cookies.txt
+**/cookies.txt
+secrets/
+.secrets/
+**/secrets/
+**/.secrets/
+
+# Local databases and generated data
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+prisma/*.db
+prisma/*.db-journal
+**/prisma/*.db
+**/prisma/*.db-journal
+data/
+tmp/
+
+# Docker / local infra artifacts
+docker-compose.override.yml
+caddydata/
+caddyconfig/
