@@ -152,4 +152,3 @@ docker compose logs -f scheduler
 
 ---
 
-If you want, I can also adapt the deploy workflow to use **docker compose pull** + **docker compose up** without rebuilding every time, or split API/web deploys.
